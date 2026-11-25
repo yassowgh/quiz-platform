@@ -25,6 +25,7 @@ export default function Navbar() {
           <option value="fr">🌐 FR</option>
           <option value="de">🌐 DE</option>
           <option value="tr">🌐 TR</option>
+          <option value="ko">🌐 KO</option>
         </select>
         {user ? (
           <>
