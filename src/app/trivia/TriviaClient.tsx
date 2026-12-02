@@ -141,7 +141,9 @@ export default function TriviaClient() {
   );
 
   // ----- HOME -----
-  if (view === "home") {
+  // Safety: every non-home view needs a category; if it is missing (e.g. a stale
+  // view after a remount) fall back to the category picker instead of crashing.
+  if (view === "home" || !cat) {
     return (
       <div className="min-h-[calc(100vh-64px)] bg-gradient-to-b from-indigo-50 to-white px-4 py-8">
         <div className="max-w-3xl mx-auto text-center">
