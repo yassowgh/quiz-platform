@@ -135,6 +135,17 @@ function isInlineDocNoise(text: string): boolean {
   return /\/:\d+:\d+/.test(s) && s.indexOf("/_next/") < 0;
 }
 
+/**
+ * Search-engine crawlers and headless/preview agents routinely trip transient
+ * errors while indexing (a stale chunk right after a deploy, etc.). None of it
+ * is actionable, so we never send automatic reports from them.
+ */
+function isBot(): boolean {
+  try {
+    return /bot\b|crawl|spider|slurp|bingbot|googlebot|duckduckbot|baiduspider|yandex|sogou|facebookexternalhit|facebot|ia_archiver|headless|phantomjs|puppeteer|lighthouse|gptbot|claudebot|ccbot|applebot|petalbot|semrush|ahrefs|dotbot|mj12bot/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+  } catch (e) { return false; }
+}
+
 function envelope(summary: string, detail?: string, note?: string, replyTo?: string): string {
   const email = (typeof window !== "undefined" && (window as any).__userEmail) || replyTo || "anonymous";
   return (
@@ -281,6 +292,8 @@ function isOfflineNetworkError(text: string): boolean {
 function throttledReport(summary: string, detail?: string) {
   try {
     if (Object.keys(seen).length > 60) return; // session cap to avoid floods
+    if (isBot()) return; // crawlers / headless agents produce only noise
+    if (/ChunkLoadError|Loading chunk|Loading CSS chunk/.test((detail || "") + " " + summary)) return; // stale-deploy chunk fetch: transient and auto-recovered
     if (isExtensionNoise(detail || "") || isExtensionNoise(summary)) return;
     if (isBenignRejection(detail || "") || isBenignRejection(summary)) return;
     if (isOfflineNetworkError(detail || "") || isOfflineNetworkError(summary)) return;
@@ -377,13 +390,19 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
       const sig = String((error && (error.name + " " + error.message)) || error || "");
       if (sig.indexOf("ChunkLoadError") >= 0 || sig.indexOf("Loading chunk") >= 0 || sig.indexOf("Loading CSS chunk") >= 0) {
         // A lazy chunk failed to load - almost always a stale deploy or a flaky
-        // network. Reload once (guarded) to pull the current chunks rather than
-        // show a crash screen. Not reported: transient, not a bug.
+        // network. Reload once (guarded) to pull the current chunks. Never
+        // reported: it is transient and auto-recovered, and repeats (e.g. a
+        // crawler hitting several pages right after a deploy) must not reach
+        // the inbox - the old code only skipped the first one.
         try {
           const k = "quizups:chunkReload";
-          if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, String(Date.now())); location.reload(); return; }
-        } catch (e) { location.reload(); return; }
+          if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, String(Date.now())); location.reload(); }
+        } catch (e) { try { location.reload(); } catch (e2) {} }
+        return;
       }
+      // Crawlers and headless agents trip transient render errors while indexing;
+      // those are never actionable, so never report them.
+      if (isBot()) return;
       reportProblem("React render crash", ((error && error.stack) || String(error)) + "\n\nComponentStack:" + (info && info.componentStack));
     } catch (e) {}
   }
