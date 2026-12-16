@@ -248,7 +248,11 @@ async function handleGenerate(body, env, cors) {
 
     lastDetail = (await gRes.text()).slice(0, 200);
     if (gRes.status !== 404 && gRes.status !== 429 && gRes.status !== 500 && gRes.status !== 503) {
-      return json({ error: "Gemini error", model, detail: lastDetail }, 502, cors);
+      // A non-retryable Gemini failure - most importantly 400 FAILED_PRECONDITION
+      // "User location is not supported" for the Cloudflare edge this Worker runs
+      // on (e.g. Korea). Do NOT surface it; stop trying Gemini models and fall
+      // through to the free non-Google providers (Groq / OpenRouter / Workers AI).
+      break; // non-retryable Gemini error -> use the fallback providers below
     }
     await new Promise((r) => setTimeout(r, 150)); // brief backoff, then try next model
   }
