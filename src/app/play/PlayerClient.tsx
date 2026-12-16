@@ -272,7 +272,7 @@ export default function PlayPage() {
   return (
     <div onClick={reactTap} className="min-h-[calc(100vh-64px)] bg-kahoot-dark text-white flex flex-col" style={(state as any)?._quiz?.branding?.primaryColor ? { background: (state as any)._quiz.branding.primaryColor } : undefined}>
       {(state as any)?._quiz?.branding?.logoUrl && <img src={(state as any)._quiz.branding.logoUrl} alt="" className="h-10 mx-auto mt-3 mb-1 object-contain" />}
-      <ReactionBar gameId={gameId} />
+      {state.status !== "question" && <ReactionBar gameId={gameId} />}
       <ReactionOverlay gameId={gameId} />
       {floats.map((f) => (
         <span key={f.id} className="pointer-events-none fixed z-[45] text-4xl select-none" style={{ left: f.x, top: f.y, transform: "translate(-50%,-50%)", animation: "floatUp 1s ease-out forwards" }}>{f.e}</span>
